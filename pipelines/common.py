@@ -1,12 +1,15 @@
+import os
 import time
 
 try:
+    if os.getenv("NO_TIKTOKEN"):
+        raise ImportError("tiktoken disabled")
     import tiktoken
     _enc = tiktoken.get_encoding("cl100k_base")
 
     def count_tokens(text: str) -> int:
         return len(_enc.encode(text))
-except Exception:  # offline fallback
+except Exception:  # offline / serverless fallback: ~4 characters per token (only the context-size metric uses this)
     def count_tokens(text: str) -> int:
         return max(1, len(text) // 4)
 

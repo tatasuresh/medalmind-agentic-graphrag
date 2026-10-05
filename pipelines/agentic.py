@@ -10,6 +10,7 @@ import time
 
 from llm import CHAT_MODEL, chat, metering
 from pipelines.common import Timer, count_tokens
+from pipelines.events import fmt_call, preview, safe
 
 MAX_STEPS = 10
 RESULT_CHAR_CAP = 3500
@@ -112,14 +113,21 @@ def _is_empty(result):
         or (isinstance(result, dict) and result.get("sufficient") is False)
 
 
-def run(question: str, tb) -> dict:
+def run(question: str, tb, emit=None, deadline_s=None) -> dict:
+    """deadline_s: optional wall-clock budget; once exceeded the agent must answer with what it has (used by the live demo)."""
+    emit = safe(emit)
+    ci, out_of_time = 0, False
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
     seen_calls = set()
     trace, cited, context_tokens, answer, stop_reason = [], set(), 0, None, "step_budget"
     strategy_changes, last_tool, last_poor = 0, None, False
     with metering() as m, Timer() as t:
         for step in range(1, MAX_STEPS + 1):
+            if deadline_s and time.time() - t.t0 > deadline_s:
+                out_of_time = True
+                break
             before_in, before_out = m.input_tokens, m.output_tokens
+            emit({"type": "thinking", "tok": m.total_tokens})
             r = chat(messages, tools=TOOLS, max_tokens=500)
             msg = r.choices[0].message
             messages.append(msg)
@@ -129,8 +137,11 @@ def run(question: str, tb) -> dict:
             finished = False
             for call in msg.tool_calls:
                 name, t0 = call.function.name, time.time()
+                ci += 1
+                dup = False
                 try:
                     args = json.loads(call.function.arguments or "{}")
+                    emit({"type": "begin", "n": ci, "agent": AGENT_OF.get(name, "?"), "tool": fmt_call(name, args)})
                     if name == "finish":
                         answer = args.get("answer", "")
                         cited.update(args.get("doc_ids", []))
@@ -138,6 +149,7 @@ def run(question: str, tb) -> dict:
                     else:
                         sig = (name, json.dumps(args, sort_keys=True))
                         if sig in seen_calls:  # guard against loops: nudge the orchestrator to change strategy
+                            dup = True
                             out = {"error": "duplicate call: you already ran this exact call. Use a different tool or different parameters, or finish."}
                         else:
                             seen_calls.add(sig)
@@ -146,6 +158,10 @@ def run(question: str, tb) -> dict:
                     args, out = locals().get("args", {}), {"error": str(e)[:300]}
                 payload = json.dumps(out, ensure_ascii=False)[:RESULT_CHAR_CAP]
                 context_tokens += count_tokens(payload)
+                emit({"type": "step", "n": ci, "agent": AGENT_OF.get(name, "?"), "tool": fmt_call(name, args),
+                      "res": ("Blocked: duplicate call, change strategy" if dup else preview(name, out) if name != "finish" else f"answer: {answer}"),
+                      "sec": round(time.time() - t0, 2), "tok": m.total_tokens,
+                      "warn": dup or (isinstance(out, dict) and "error" in out), "fin": name == "finish"})
                 if name != "finish":
                     if last_poor and last_tool and name != last_tool:
                         strategy_changes += 1
@@ -164,9 +180,12 @@ def run(question: str, tb) -> dict:
                 break
         if answer is None:  # budget exhausted: force a final answer
             messages.append({"role": "user", "content": "Step budget exhausted. Give your best final answer now as plain text 'ANSWER: ...'."})
+            emit({"type": "begin", "n": ci + 1, "agent": "Orchestrator", "tool": "forced_final_answer()"})
             r = chat(messages, max_tokens=200)
             answer = (r.choices[0].message.content or "").replace("ANSWER:", "").strip()
-            stop_reason = "step_budget_forced_answer"
+            emit({"type": "step", "n": ci + 1, "agent": "Orchestrator", "tool": "forced_final_answer()",
+                  "res": "Budget reached: answering with the evidence gathered so far", "sec": 0, "tok": m.total_tokens, "warn": True, "fin": True})
+            stop_reason = "time_budget_forced_answer" if out_of_time else "step_budget_forced_answer"
     used = [x["tool"] for x in trace]
     return {
         "pipeline": "agentic", "answer": answer, "raw_answer": answer,

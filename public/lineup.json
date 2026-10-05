@@ -1,0 +1,114 @@
+[
+ {
+  "qid": "eval-015",
+  "group": "story",
+  "act": "Look-up",
+  "type": "Look-up",
+  "tier": "rag",
+  "ref": "35",
+  "q": "How many nations competed in Athletics at the 2016 Summer Olympics – Men's 400 metres?",
+  "why": "One named event, one fact. Does it need an agent?",
+  "lesson": "One named event, one fact: plain RAG is enough. The agent finds the same answer but takes more steps and more tokens."
+ },
+ {
+  "qid": "eval-027",
+  "group": "story",
+  "act": "Ranking",
+  "type": "Superlative",
+  "tier": "graph",
+  "ref": "Men's individual road race",
+  "q": "According to the provided corpus, which cycling event at the 2012 Summer Olympics had the highest number of competitors?",
+  "why": "Needs the whole sport compared, not just the top few similar passages.",
+  "lesson": "Ranking inside one sport and Games: graph structure is enough. GraphRAG's event table answers it, and the agent costs a little more for the same result."
+ },
+ {
+  "qid": "eval-038",
+  "group": "story",
+  "act": "Counting",
+  "type": "Aggregation",
+  "tier": "agent",
+  "ref": "21",
+  "q": "According to the provided corpus, how many athletics events at the 2008 Summer Olympics had more than 40 competitors?",
+  "why": "Counting needs every matching event. Similarity search only sees a handful.",
+  "lesson": "Counting needs every matching event. RAG and GraphRAG estimate from a sample; the agent asks TigerGraph and gets an exact count in two steps."
+ },
+ {
+  "qid": "eval-031",
+  "group": "story",
+  "act": "Time hop",
+  "type": "Temporal",
+  "tier": "agent",
+  "ref": "Kim Un-guk",
+  "q": "Who won the gold medal in the men's 62 kg weightlifting event at the Summer Olympics held immediately before 2016?",
+  "why": "The trap: 2016 is in the question, but the answer lives in the Games before it.",
+  "lesson": "A time hop. Only the agent walks the PREV_GAMES edge from 2016 to the Games before it, then reads that edition's gold medalist."
+ },
+ {
+  "qid": "eval-050",
+  "group": "story",
+  "act": "Venue + date",
+  "type": "Multi-hop",
+  "tier": "agent",
+  "ref": "David Rudisha",
+  "q": "Who won the gold medal in the event held at Olympic Stadium on 6–9 August at the 2012 Summer Olympics?",
+  "why": "The event is never named. It has to be found from venue and date.",
+  "lesson": "The event is only described by its venue and date. The agent filters the graph on both and reads the medalist, while similarity search guesses a famous athlete."
+ },
+ {
+  "qid": "eval-001",
+  "group": "story",
+  "act": "Agent overspends",
+  "type": "Honest case",
+  "tier": "graph",
+  "tierNote": "Cheapest:",
+  "ref": "Nicolás Massú",
+  "replay_only": true,
+  "q": "Who won the gold medal in the event held at Olympic Tennis Centre on 15 to 22 August 2004?",
+  "why": "The answer is sitting in the text. Watch what the agent spends, and whether it gets there.",
+  "lesson": "One-shot retrieval already holds the answer. The agent keeps exploring: it retries filters, trips the duplicate-call guard and burns its step budget, spending several times the tokens and sometimes still missing. Use the cheapest tool that is sufficient."
+ },
+ {
+  "qid": "eval-003",
+  "group": "more",
+  "act": "Counting",
+  "type": "Aggregation",
+  "tier": "agent",
+  "ref": "8",
+  "q": "According to the provided corpus, how many cycling events at the 2008 Summer Olympics had more than 30 competitors?",
+  "why": "Another threshold count.",
+  "lesson": "A threshold count over every cycling event of one Games."
+ },
+ {
+  "qid": "eval-023",
+  "group": "more",
+  "act": "Counting",
+  "type": "Aggregation",
+  "tier": "agent",
+  "ref": "7",
+  "q": "According to the provided corpus, how many shooting events at the 2000 Summer Olympics had more than 42 competitors?",
+  "why": "Another threshold count.",
+  "lesson": "A threshold count over every shooting event of one Games."
+ },
+ {
+  "qid": "eval-004",
+  "group": "more",
+  "act": "Venue + date",
+  "type": "Multi-hop",
+  "tier": "agent",
+  "ref": "Mariya Grozdeva",
+  "q": "Who won the gold medal in the event held at Sydney International Shooting Centre on 22 September 2000?",
+  "why": "Several events overlap that date; only one was held on exactly that day.",
+  "lesson": "Several events overlap that date. The tool prefers the event recorded with exactly that date and venue."
+ },
+ {
+  "qid": "eval-017",
+  "group": "more",
+  "act": "Venue + date",
+  "type": "Multi-hop",
+  "tier": "agent",
+  "ref": "Miroslava Knapková",
+  "q": "Who won the gold medal in the event held at Eton Dorney on 28 July – 4 August 2012?",
+  "why": "A date range that matches exactly one rowing event.",
+  "lesson": "A date range that matches exactly one rowing event at the venue."
+ }
+]

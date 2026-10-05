@@ -1,0 +1,14 @@
+# Deploy only what the serverless app needs. data/ (the retrieval bundle) must be included.
+.venv
+.env
+.git
+deck
+docs
+dashboard
+eval
+ingest/load_graph.py
+results
+submission
+demo/_shots
+__pycache__
+node_modules

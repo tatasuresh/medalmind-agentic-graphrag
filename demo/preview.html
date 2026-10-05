@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedalMindAgent Live</title>
+<style>
+:root{
+  --bg:#0A0F1A; --panel:#111827; --panel2:#0E1524; --line:#1F2A3D; --ink:#E7ECF4; --mute:#8FA0B8; --dim:#5D6E87;
+  --rag:#94A3B8; --graph:#4C8DD6; --agent:#F26B21; --ok:#34D399; --bad:#F87171; --warn:#FBBF24;
+  --a-link:#2DD4BF; --a-agg:#F26B21; --a-trav:#A78BFA; --a-ret:#60A5FA; --a-eval:#F472B6; --a-orch:#CBD5E1;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:calc(100vw/120)} /* 16px at 1920 wide; everything below is in rem so it scales */
+body{background:radial-gradient(120rem 60rem at 70% -10%,#142038 0%,var(--bg) 55%);color:var(--ink);font-family:Calibri,"Segoe UI",system-ui,sans-serif;font-size:1rem;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+h1,h2,h3,.serif{font-family:Cambria,Georgia,serif}
+.mono{font-family:Consolas,"Cascadia Mono",monospace}
+
+/* ---------- top bar ---------- */
+header{height:4rem;flex:none;display:flex;align-items:center;gap:1.5rem;padding:0 1.75rem;border-bottom:1px solid var(--line);background:rgba(10,15,26,.7);backdrop-filter:blur(6px)}
+.brand{display:flex;align-items:center;gap:.8rem}
+.brand svg{width:2.2rem;height:2.2rem}
+.brand b{font-family:Cambria,Georgia,serif;font-size:1.45rem;letter-spacing:.2px}
+.brand b i{font-style:normal;color:var(--agent)}
+.brand span{color:var(--mute);font-size:.88rem;margin-left:.3rem;padding-left:.9rem;border-left:1px solid var(--line)}
+.sp{flex:1}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:.2rem}
+.seg button{border:0;background:transparent;color:var(--mute);font:inherit;font-weight:700;font-size:.85rem;padding:.35rem 1rem;border-radius:99px;cursor:pointer}
+.seg button.on{background:var(--agent);color:#fff}
+.chip{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--mute);background:var(--panel);border:1px solid var(--line);padding:.35rem .8rem;border-radius:99px}
+.chip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--ok);box-shadow:0 0 .6rem var(--ok)}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink);font:inherit;font-size:.85rem;padding:.4rem .9rem;border-radius:.6rem;cursor:pointer}
+.btn-ghost:hover{border-color:var(--mute)}
+.ribbon{background:rgba(251,191,36,.12);color:var(--warn);border:1px solid rgba(251,191,36,.35);font-size:.78rem;font-weight:700;letter-spacing:.08em;padding:.3rem .7rem;border-radius:.5rem}
+
+/* ---------- layout ---------- */
+.shell{flex:1;display:grid;grid-template-columns:17.5rem 1fr;min-height:0}
+body.presenter .shell{grid-template-columns:1fr}
+body.presenter aside,body.presenter .chip,body.presenter .ribbon,body.presenter .seg{display:none}
+aside{border-right:1px solid var(--line);padding:1.25rem 1rem;display:flex;flex-direction:column;gap:1.25rem;overflow:hidden;background:rgba(10,15,26,.45)}
+.label{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700;margin-bottom:.55rem}
+.step{display:flex;align-items:center;gap:.75rem;padding:.6rem .7rem;border-radius:.7rem;cursor:pointer;border:1px solid transparent;position:relative}
+.step:hover{background:var(--panel)}
+.step.on{background:var(--panel);border-color:var(--line)}
+.step .n{width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.85rem;background:#1A2438;color:var(--mute);flex:none}
+.step.on .n{background:var(--agent);color:#fff}
+.step.done .n{background:#14301F;color:var(--ok)}
+.step .t{font-weight:700;font-size:.95rem;line-height:1.15}
+.step .s{font-size:.75rem;color:var(--dim)}
+.stamp{margin-left:auto;font-size:.66rem;font-weight:800;letter-spacing:.06em;padding:.15rem .45rem;border-radius:.4rem;text-transform:uppercase;opacity:0;transition:opacity .4s}
+.step.done .stamp{opacity:1}
+.stamp.rag{background:rgba(148,163,184,.18);color:var(--rag)}.stamp.graph{background:rgba(76,141,214,.18);color:var(--graph)}.stamp.agent{background:rgba(242,107,33,.18);color:var(--agent)}
+.guide{background:var(--panel);border:1px solid var(--line);border-radius:.9rem;padding:.9rem}
+.guide .row{display:flex;gap:.6rem;align-items:flex-start;padding:.5rem 0;border-top:1px solid var(--line);opacity:.35;transition:opacity .5s}
+.guide .row:first-of-type{border-top:0}
+.guide .row.lit{opacity:1}
+.guide .tag{flex:none;font-size:.66rem;font-weight:800;padding:.18rem .45rem;border-radius:.4rem;margin-top:.1rem}
+.guide .q{font-size:.85rem;line-height:1.25}
+
+main{padding:1.1rem 1.5rem 1.1rem;display:flex;flex-direction:column;gap:1rem;min-width:0;min-height:0}
+.qbar{display:flex;align-items:center;gap:1.5rem;background:linear-gradient(180deg,#131C2E,#0F1727);border:1px solid var(--line);border-radius:1rem;padding:1rem 1.4rem}
+.qbar .meta{display:flex;gap:.5rem;align-items:center;margin-bottom:.45rem;font-size:.78rem;color:var(--mute)}
+.pill{font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:.18rem .6rem;border-radius:99px;background:rgba(242,107,33,.14);color:var(--agent)}
+.qbar h2{font-size:1.55rem;line-height:1.25;font-weight:700}
+.qbar .why{color:var(--mute);font-size:.92rem;margin-top:.4rem}
+.run{flex:none;border:0;background:var(--agent);color:#fff;font:inherit;font-weight:800;font-size:1.05rem;padding:.9rem 1.6rem;border-radius:.9rem;cursor:pointer;box-shadow:0 .5rem 1.6rem rgba(242,107,33,.35);display:flex;align-items:center;gap:.7rem}
+.run:hover{filter:brightness(1.08)}.run:disabled{filter:grayscale(.6) brightness(.7);cursor:default;box-shadow:none}
+.run kbd{font:inherit;font-size:.7rem;background:rgba(255,255,255,.22);padding:.1rem .45rem;border-radius:.35rem}
+
+.cols{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;min-height:0}
+.col{--c:var(--rag);background:var(--panel);border:1px solid var(--line);border-radius:1rem;display:flex;flex-direction:column;min-height:0;overflow:hidden;position:relative}
+.col.graph{--c:var(--graph)}.col.agent{--c:var(--agent)}
+.col::before{content:"";position:absolute;inset:0 0 auto 0;height:.22rem;background:var(--c)}
+.col.run-on{box-shadow:0 0 0 1px var(--c),0 0 2.5rem -.8rem var(--c)}
+.ch{padding:.95rem 1.1rem .5rem;display:flex;align-items:baseline;gap:.7rem}
+.ch h3{font-size:1.2rem;color:var(--c)}
+.ch small{color:var(--dim);font-size:.82rem}
+.metrics{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:.6rem;padding:0 1.1rem .75rem}
+.m{background:var(--panel2);border:1px solid var(--line);border-radius:.7rem;padding:.5rem .7rem}
+.m b{display:block;font-size:1.6rem;font-family:Cambria,Georgia,serif;font-variant-numeric:tabular-nums;line-height:1.1}
+.m:first-child b{color:var(--c)}
+.m span{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.tl{flex:1;overflow:hidden;padding:.2rem 1.1rem .6rem;display:flex;flex-direction:column;gap:.5rem;min-height:0;justify-content:flex-start;mask-image:linear-gradient(180deg,transparent 0,#000 .7rem,#000 calc(100% - 1rem),transparent 100%)}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:.7rem;padding:.55rem .75rem;display:grid;grid-template-columns:auto 1fr auto;gap:.2rem .7rem;align-items:center;animation:in .35s ease both;flex:none}
+@keyframes in{from{opacity:0;transform:translateY(.6rem)}to{opacity:1;transform:none}}
+.badge{font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.15rem .5rem;border-radius:.4rem;color:#0A0F1A;background:var(--bc,#CBD5E1);white-space:nowrap}
+.card .tool{font-size:.84rem;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .tool em{font-style:normal;color:var(--dim)}
+.card .time{font-size:.74rem;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .res{grid-column:2/4;font-size:.84rem;color:var(--mute)}
+.card .res b{color:var(--ink)}
+.card.run .res{color:var(--dim)}
+.card.run{border-color:var(--c)}
+.card.run .badge::after{content:" …"}
+.card.warn{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.06)}
+.card.warn .res{color:var(--warn)}
+.card.fin{border-color:rgba(242,107,33,.5)}
+.think{font-size:.8rem;color:var(--dim);padding:.3rem .2rem;display:flex;gap:.5rem;align-items:center;flex:none}
+.think i{width:.5rem;height:.5rem;border-radius:50%;background:var(--c);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.2;transform:scale(.7)}}
+.ans{margin:0 1.1rem .75rem;border-radius:.8rem;border:1px solid var(--line);background:var(--panel2);padding:.7rem .95rem;min-height:6.6rem;display:flex;flex-direction:column;justify-content:center;transition:border-color .4s,background .4s}
+.ans .lbl{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700;display:flex;justify-content:space-between}
+.ans .val{font-family:Cambria,Georgia,serif;font-size:1.65rem;line-height:1.2;margin-top:.15rem;word-break:break-word}
+.ans.pending .val{color:var(--dim);font-size:1rem;font-family:Calibri,sans-serif}
+.ans.ok{border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.07)}
+.ans.bad{border-color:rgba(248,113,113,.55);background:rgba(248,113,113,.07)}
+.verdict{font-weight:800;letter-spacing:.06em;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.ok .verdict{color:var(--ok)}.bad .verdict{color:var(--bad)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+
+.bottom{display:grid;grid-template-columns:1.35fr 1fr;gap:1rem}
+.verdictbar{background:linear-gradient(180deg,#131C2E,#0F1727);border:1px solid var(--line);border-radius:1rem;padding:.9rem 1.2rem;min-height:9.2rem}
+.verdictbar.empty{display:grid;place-items:center;color:var(--dim)}
+.vb-top{display:flex;align-items:center;gap:.8rem;margin-bottom:.55rem}
+.vb-top .win{font-family:Cambria,Georgia,serif;font-size:1.3rem}
+.vb-top .win b{color:var(--c)}
+.vb-take{color:var(--mute);font-size:.95rem;line-height:1.35;margin-bottom:.7rem}
+.bars{display:grid;gap:.35rem}
+.bar{display:grid;grid-template-columns:7.5rem 1fr 4.2rem;gap:.6rem;align-items:center;font-size:.8rem;color:var(--mute)}
+.bar .track{height:.55rem;background:#182236;border-radius:99px;overflow:hidden}
+.bar .fill{height:100%;border-radius:99px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bar b{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.score{background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:.9rem 1.1rem}
+.score .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}
+.sc{background:var(--panel2);border:1px solid var(--line);border-radius:.8rem;padding:.55rem .75rem;border-top:.18rem solid var(--c)}
+.sc h4{font-size:.8rem;color:var(--c);letter-spacing:.04em}
+.sc .big{font-family:Cambria,Georgia,serif;font-size:1.6rem;font-variant-numeric:tabular-nums}
+.sc .big small{font-size:.9rem;color:var(--dim)}
+.sc div{font-size:.76rem;color:var(--dim)}
+.sc div b{color:var(--mute);font-variant-numeric:tabular-nums}
+.toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:#1A2438;border:1px solid var(--line);padding:.6rem 1.1rem;border-radius:.7rem;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .3s}
+.toast.on{opacity:1}
+body.presenter main{padding:1.4rem 3rem}
+body.presenter .qbar h2{font-size:2.1rem}
+body.presenter .m b{font-size:2.1rem}
+body.presenter .card .tool,body.presenter .card .res{font-size:1rem}
+body.presenter .ans .val{font-size:1.8rem}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#F26B21"/><circle cx="24" cy="24" r="15" fill="none" stroke="#fff" stroke-width="2.2" opacity=".9"/><g stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M24 24 L24 11"/><path d="M24 24 L35 30"/><path d="M24 24 L13 30"/></g><g fill="#fff"><circle cx="24" cy="11" r="3"/><circle cx="35" cy="30" r="3"/><circle cx="13" cy="30" r="3"/><circle cx="24" cy="24" r="3.6"/></g></svg>
+    <b>MedalMind<i>Agent</i></b><span>RAG answers. GraphRAG connects. MedalMindAgent investigates.</span>
+  </div>
+  <div class="sp"></div>
+  <div class="ribbon">PREVIEW · REPLAYED RESULTS, NO LIVE CALLS</div>
+  <div class="seg" id="mode"><button data-m="live">Live</button><button data-m="replay" class="on">Replay</button></div>
+  <div class="chip"><i></i>TigerGraph</div>
+  <div class="chip"><i></i>OpenAI</div>
+  <button class="btn-ghost" id="pres">Presenter mode · P</button>
+</header>
+
+<div class="shell">
+  <aside>
+    <div>
+      <div class="label">The story · 6 questions</div>
+      <div id="list"></div>
+    </div>
+    <div class="guide">
+      <div class="label">When to use what</div>
+      <div class="row" id="g-rag"><span class="tag stamp rag" style="opacity:1">RAG</span><span class="q">Look up one named event</span></div>
+      <div class="row" id="g-graph"><span class="tag stamp graph" style="opacity:1">GraphRAG</span><span class="q">Rank within one sport and Games</span></div>
+      <div class="row" id="g-agent"><span class="tag stamp agent" style="opacity:1">Agent</span><span class="q">Count, hop through time, find an event by venue and date</span></div>
+    </div>
+  </aside>
+
+  <main>
+    <section class="qbar">
+      <div style="flex:1;min-width:0">
+        <div class="meta"><span class="pill" id="qtype">Counting</span><span id="qid" class="mono"></span><span id="qn"></span></div>
+        <h2 id="qtext"></h2>
+        <div class="why" id="qwhy"></div>
+      </div>
+      <button class="run" id="run">▶ Run all three <kbd>Space</kbd></button>
+    </section>
+
+    <section class="cols" id="cols"></section>
+
+    <section class="bottom">
+      <div class="verdictbar empty" id="vb">Run the question to compare the three systems</div>
+      <div class="score">
+        <div class="label">Scoreboard · questions run so far</div>
+        <div class="grid" id="score"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ------------------------------------------------------------------
+   Preview data: every number below was measured in the hidden-question run
+   (results/hidden_*.jsonl). Reference answers were computed from the corpus.
+   ------------------------------------------------------------------ */
+const A = {link:"EntityLinker",agg:"Aggregator",trav:"GraphTraverser",ret:"Retriever",eval:"EvidenceEvaluator",orch:"Orchestrator"};
+const AC = {EntityLinker:"var(--a-link)",Aggregator:"var(--a-agg)",GraphTraverser:"var(--a-trav)",Retriever:"var(--a-ret)",EvidenceEvaluator:"var(--a-eval)",Orchestrator:"var(--a-orch)"};
+const S = (agent,tool,res,sec,tok,x={})=>({agent,tool,res,sec,tok,...x});
+const Q = [
+ { qid:"eval-015", act:"Look-up", type:"Look-up", tier:"rag", ref:"35",
+   q:"How many nations competed in Athletics at the 2016 Summer Olympics – Men's 400 metres?",
+   why:"One named event, one fact. Does it need an agent?",
+   take:"One named event, one fact: plain RAG is enough. The agent gets it right too, but spends 2.4× the tokens.",
+   rag:{ans:"35",tok:2315,sec:1.35,ctx:"6 chunks · 2.4k context tokens"},
+   graph:{ans:"35",tok:4101,sec:11.87,ctx:"42 docs in context"},
+   agent:{ans:"35",tok:5558,sec:10.25,steps:[
+     S(A.link,'link_entity("Athletics")','5 candidates',4.45,1066),
+     S(A.link,'link_entity("2016 Summer Olympics")','5 candidates',0.08,1232),
+     S(A.agg,'find_events(sport="Athletics", games="2016 Summer Olympics", name_contains="Men\'s 400 metres")','<b>4 events</b> matched',1.77,1432),
+     S(A.orch,'finish("35")','Men\'s 400 metres: 35 nations',0,1828,{fin:1})]}},
+ { qid:"eval-027", act:"Ranking", type:"Superlative", tier:"graph", ref:"Men's individual road race",
+   q:"Which cycling event at the 2012 Summer Olympics had the highest number of competitors?",
+   why:"Needs the whole sport compared, not just the top-6 similar passages.",
+   take:"Ranking inside one sport and Games: graph structure is enough. GraphRAG is right at 2,870 tokens; the agent needs 3,340 for the same answer.",
+   rag:{ans:"Missing evidence",tok:2814,sec:1.47,ctx:"6 chunks · none list every event"},
+   graph:{ans:"Men's individual road race",tok:2870,sec:12.12,ctx:"21 docs in context"},
+   agent:{ans:"Cycling at the 2012 Summer Olympics – Men's individual road race",tok:3340,sec:3.64,steps:[
+     S(A.agg,'find_events(sport="Cycling", games="2012 Summer Olympics", sort_by="competitors")','<b>18 events</b> ranked · top: Men\'s individual road race, 144 competitors',1.36,1087),
+     S(A.orch,'finish("Men\'s individual road race")','144 competitors vs 66 for the runner-up',0,2253,{fin:1})]}},
+ { qid:"eval-038", act:"Counting", type:"Aggregation", tier:"agent", ref:"21",
+   q:"How many athletics events at the 2008 Summer Olympics had more than 40 competitors?",
+   why:"Counting needs every matching event. Similarity search only sees a handful.",
+   take:"Counting needs every matching event. RAG says 2, GraphRAG says 12, the agent asks TigerGraph and gets exactly 21, for fewer tokens than RAG.",
+   rag:{ans:"2",tok:2275,sec:1.83,ctx:"6 chunks · a sample of events"},
+   graph:{ans:"12",tok:4129,sec:12.24,ctx:"46 docs, table truncated at 60 rows"},
+   agent:{ans:"21",tok:2234,sec:3.16,steps:[
+     S(A.agg,'find_events(sport="Athletics", games="2008 Summer Olympics", min_competitors=40, count_only)','<b>count: 21</b> (filter ran inside TigerGraph)',1.01,1090),
+     S(A.orch,'finish("21")','21 athletics events with more than 40 competitors',0,1144,{fin:1})]}},
+ { qid:"eval-031", act:"Time hop", type:"Temporal", tier:"agent", ref:"Kim Un-guk",
+   q:"Who won the gold medal in the men's 62 kg weightlifting event at the Summer Olympics held immediately before 2016?",
+   why:"The trap: 2016 is in the question, but the answer lives in 2012.",
+   take:"Three systems, three answers. RAG returns the 2016 champion, GraphRAG a different name, and only the agent walks PREV_GAMES to 2012.",
+   rag:{ans:"Óscar Figueroa",tok:2770,sec:1.48,ctx:"6 chunks · 2016 event retrieved"},
+   graph:{ans:"Om Yun-chol",tok:2826,sec:12.25,ctx:"16 docs in context"},
+   agent:{ans:"Kim Un-guk",tok:3503,sec:7.21,steps:[
+     S(A.trav,'previous_games("2016 Summer Olympics")','→ <b>2012 Summer Olympics</b>',0.77,1074),
+     S(A.agg,'find_events(games="2012 Summer Olympics", sport="Weightlifting", name_contains="men\'s 62 kg", include_medals)','<b>1 event</b> · gold: Kim Un-guk',3.39,1125),
+     S(A.orch,'finish("Kim Un-guk")','Men\'s 62 kg, 2012: Kim Un-guk',0,1304,{fin:1})]}},
+ { qid:"eval-050", act:"Venue + date", type:"Multi-hop", tier:"agent", ref:"David Rudisha",
+   q:"Who won the gold medal in the event held at Olympic Stadium on 6–9 August at the 2012 Summer Olympics?",
+   why:"The event is never named. It has to be found from venue and date.",
+   take:"The event is only described by venue and date. RAG guesses Usain Bolt, GraphRAG guesses Renaud Lavillenie; the agent filters the graph and finds David Rudisha.",
+   rag:{ans:"Usain Bolt",tok:2466,sec:1.62,ctx:"6 chunks · wrong athletics event"},
+   graph:{ans:"Renaud Lavillenie",tok:4825,sec:12.43,ctx:"63 docs in context"},
+   agent:{ans:"David Rudisha",tok:2355,sec:6.0,steps:[
+     S(A.agg,'find_events(venue="Olympic Stadium", date_contains="6–9 August", games="2012 Summer Olympics", include_medals)','<b>1 event</b>: Men\'s 800 metres · gold: David Rudisha',3.77,1095),
+     S(A.orch,'finish("David Rudisha")','Men\'s 800 metres, 2012',0,1260,{fin:1})]}},
+ { qid:"eval-001", act:"Agent overspends", type:"Honest case", tier:"graph", ref:"Nicolás Massú", note:1,
+   q:"Who won the gold medal in the event held at Olympic Tennis Centre on 15 to 22 August 2004?",
+   why:"All three get it right. Watch what the agent spends to get there.",
+   take:"All three are right, but the agent took 10 steps, 25,692 tokens and 62 s, 14× GraphRAG's cost. Use the cheapest tool that is sufficient.",
+   rag:{ans:"Nicolás Massú",tok:2559,sec:2.21,ctx:"6 chunks · answer in the text"},
+   graph:{ans:"Nicolás Massú",tok:1779,sec:10.05,ctx:"2 docs in context"},
+   agent:{ans:"Nicolás Massú",tok:25692,sec:62.38,steps:[
+     S(A.agg,'find_events(venue="Olympic Tennis Centre", date_contains="15 to 22 August", …)','0 events: date filter too strict',2.39,1095),
+     S(A.agg,'find_events(venue="Olympic Tennis Centre", date_contains="August 2004", …)','2 events',6.27,1152),
+     S(A.agg,'find_events(venue="Olympic Tennis Centre", games="2004 Summer Olympics")','3 events',8.41,1369),
+     S(A.agg,'find_events(…, name_contains="tennis")','0 events',3.15,1688),
+     S(A.agg,'find_events(games="2004 Summer Olympics", include_medals)','<b>190 events</b>, showing 40 (whole Games)',28.48,1730),
+     S(A.agg,'find_events(games="2004 Summer Olympics", name_contains="tennis")','0 events',1.53,2955),
+     S(A.agg,'find_events(games="2004 Summer Olympics", include_medals)','Blocked: duplicate call. Change strategy.',0,2997,{warn:1}),
+     S(A.ret,'vector_search("gold medal tennis Olympic Tennis Centre 2004")','4 chunks',0.46,3053),
+     S(A.ret,'get_chunks(Q734997, Q1183979)','2 documents read',0,4106),
+     S(A.orch,'finish("Nicolás Massú")','Men\'s singles tennis, 2004',0,5547,{fin:1})]}}
+];
+const PIPES = [
+  {k:"rag",name:"RAG",sub:"embed · retrieve · 1 LLM call",cls:""},
+  {k:"graph",name:"GraphRAG",sub:"fixed graph recipe · 1 LLM call",cls:"graph"},
+  {k:"agent",name:"Agentic GraphRAG",sub:"plans · acts · evaluates · stops",cls:"agent"}];
+const TAG = {rag:"RAG",graph:"GraphRAG",agent:"Agent"};
+
+/* ------------------------------ helpers ------------------------------ */
+const $ = s=>document.querySelector(s);
+const fmt = n=>Math.round(n).toLocaleString("en-US");
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+const norm = s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
+const isOk = (q,p)=>norm(q[p].ans).includes(norm(q.ref)) || norm(q.ref).includes(norm(q[p].ans)) && norm(q[p].ans).length>1;
+const params = new URLSearchParams(location.search);
+const SPEED = params.has("instant") ? 1e6 : 3;       // replay speed-up in this preview only
+let cur = 0, running = false, ran = new Set(), score = {rag:{ok:0,tok:0},graph:{ok:0,tok:0},agent:{ok:0,tok:0}};
+let runId = 0;
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),1800)}
+
+/* ------------------------------ render shell ------------------------------ */
+function renderList(){
+  $("#list").innerHTML = Q.map((q,i)=>`<div class="step ${i===cur?"on":""} ${ran.has(i)?"done":""}" data-i="${i}">
+    <div class="n">${ran.has(i)?"✓":i+1}</div><div><div class="t">${q.act}</div><div class="s">${q.type}</div></div>
+    <span class="stamp ${q.tier}">${q.note?"Cheapest: ":""}${TAG[q.tier]}</span></div>`).join("");
+  document.querySelectorAll(".step").forEach(e=>e.onclick=()=>select(+e.dataset.i));
+}
+function renderScore(){
+  const n = ran.size;
+  $("#score").innerHTML = PIPES.map(p=>{const s=score[p.k];return `<div class="sc col ${p.cls}" style="--c:var(--${p.k==="agent"?"agent":p.k==="graph"?"graph":"rag"});overflow:visible">
+    <h4>${p.name}</h4><div class="big">${s.ok}<small> / ${n}</small></div>
+    <div>tokens <b>${fmt(s.tok)}</b></div><div>per correct <b>${s.ok?fmt(s.tok/s.ok):"–"}</b></div></div>`}).join("");
+}
+function renderCols(){
+  $("#cols").innerHTML = PIPES.map(p=>`<div class="col ${p.cls}" id="col-${p.k}">
+    <div class="ch"><h3>${p.name}</h3><small>${p.sub}</small></div>
+    <div class="metrics">
+      <div class="m"><b id="tok-${p.k}">0</b><span>tokens</span></div>
+      <div class="m"><b id="sec-${p.k}">0.0 s</b><span>time</span></div>
+      <div class="m"><b id="stp-${p.k}">0</b><span>steps</span></div>
+    </div>
+    <div class="ans pending" id="ans-${p.k}">
+      <div class="lbl"><span>Answer</span><span class="verdict" id="vd-${p.k}"></span></div>
+      <div class="val" id="val-${p.k}">waiting for run</div>
+    </div>
+    <div class="tl" id="tl-${p.k}"></div>
+  </div>`).join("");
+}
+function select(i){
+  if(running) return; cur=i; const q=Q[i];
+  $("#qtype").textContent=q.type; $("#qid").textContent=q.qid; $("#qn").textContent=`Question ${i+1} of ${Q.length}`;
+  $("#qtext").textContent=q.q; $("#qwhy").textContent=q.why;
+  renderList(); renderCols();
+  $("#vb").className="verdictbar empty"; $("#vb").textContent="Run the question to compare the three systems";
+  $("#run").disabled=false;
+}
+
+/* ------------------------------ playback ------------------------------ */
+// Per-step plan for each pipeline: [{label, tool, res, ms, tokAfter, ...}]
+function plan(q,p){
+  if(p==="agent"){
+    const st=q.agent.steps, sum=st.reduce((a,s)=>a+s.sec,0), extra=Math.max(0,q.agent.sec-sum)/st.length; let cum=0;
+    return st.map(s=>{cum+=s.tok;return {badge:s.agent,tool:s.tool,res:s.res,ms:(s.sec+extra)*1000,tokAfter:cum,fin:s.fin,warn:s.warn}})}
+  const d=q[p], t=d.sec*1000;
+  if(p==="rag") return [
+    {badge:"Retriever",tool:"embed(question)",res:"text-embedding-3-small",ms:t*.15,tokAfter:0},
+    {badge:"Retriever",tool:"vector_search(k=6)",res:d.ctx,ms:t*.15,tokAfter:0},
+    {badge:"Generator",tool:"llm.answer(context)",res:`1 LLM call · ${fmt(d.tok)} tokens`,ms:t*.7,tokAfter:d.tok,fin:1}];
+  return [
+    {badge:"Retriever",tool:"vector_seeds(k=4)",res:"4 seed chunks",ms:t*.05,tokAfter:0},
+    {badge:"EntityLinker",tool:"link_entity(sport, games)",res:"entities matched",ms:t*.05,tokAfter:0},
+    {badge:"GraphTraverser",tool:"expand(TigerGraph)",res:d.ctx,ms:t*.4,tokAfter:0},
+    {badge:"Generator",tool:"llm.answer(context)",res:`1 LLM call · ${fmt(d.tok)} tokens`,ms:t*.5,tokAfter:d.tok,fin:1}];
+}
+function countTo(el,from,to,ms){
+  clearInterval(el._t); const steps=Math.max(1,Math.round(ms/30)); let k=0;
+  el._t=setInterval(()=>{k++;const e=1-Math.pow(1-k/steps,3);el.textContent=fmt(from+(to-from)*e);if(k>=steps){clearInterval(el._t);el.textContent=fmt(to)}},30);
+}
+async function runPipe(q,p,id){
+  const col=$("#col-"+p), tl=$("#tl-"+p), tokEl=$("#tok-"+p), secEl=$("#sec-"+p), stpEl=$("#stp-"+p);
+  col.classList.add("run-on"); tl.innerHTML="";
+  const steps=plan(q,p), t0=performance.now(); let tok=0, n=0;
+  const tick=setInterval(()=>{secEl.textContent=(((performance.now()-t0)*SPEED)/1000).toFixed(1)+" s"},80);
+  for(const s of steps){
+    if(id!==runId) {clearInterval(tick);return}
+    if(p==="agent"&&n>0){tl.insertAdjacentHTML("beforeend",'<div class="think" id="th"><i></i>Orchestrator is choosing the next action…</div>');tl.scrollTop=tl.scrollHeight;await sleep(220/Math.min(SPEED,3)*2)}
+    const th=tl.querySelector("#th"); if(th) th.remove();
+    const bc=AC[s.badge]||"#CBD5E1";
+    tl.insertAdjacentHTML("beforeend",`<div class="card run ${s.warn?"warn":""} ${s.fin&&p==="agent"?"fin":""}" id="cur" style="--bc:${bc}"><span class="badge">${s.badge}</span><span class="tool mono"><em>›</em> ${s.tool.replace(/</g,"&lt;")}</span><span class="time">running</span><span class="res">working…</span></div>`);
+    tl.scrollTop=tl.scrollHeight;
+    await sleep(Math.max(120,s.ms/SPEED));
+    const c=tl.querySelector("#cur"); c.classList.remove("run"); c.removeAttribute("id");
+    c.querySelector(".time").textContent=(s.ms/1000).toFixed(1)+" s";
+    c.querySelector(".res").innerHTML=s.res;
+    n++; stpEl.textContent=n;
+    if(s.tokAfter!==tok){countTo(tokEl,tok,s.tokAfter,500);tok=s.tokAfter}
+    tl.scrollTop=tl.scrollHeight;
+  }
+  clearInterval(tick); secEl.textContent=q[p].sec.toFixed(1)+" s"; col.classList.remove("run-on");
+  if(id===runId) reveal(q,p);
+}
+function reveal(q,p){
+  const ok=isOk(q,p);
+  $("#ans-"+p).className="ans "+(ok?"ok":"bad");
+  $("#val-"+p).textContent=q[p].ans;
+  $("#vd-"+p).textContent=ok?"✓ CORRECT":"✗ WRONG";
+}
+async function run(){
+  if(running) return; running=true; const id=++runId; const q=Q[cur]; $("#run").disabled=true;
+  renderCols(); $("#vb").className="verdictbar empty"; $("#vb").textContent="Running all three systems on the same question…";
+  await Promise.all(PIPES.map(p=>runPipe(q,p.k,id)));
+  if(id!==runId) return;
+  await sleep(500/Math.min(SPEED,3));
+  if(!ran.has(cur)){ran.add(cur);PIPES.forEach(p=>{if(isOk(q,p.k))score[p.k].ok++;score[p.k].tok+=q[p.k].tok})}
+  summary(q); renderList(); renderScore();
+  document.getElementById("g-"+q.tier).classList.add("lit");
+  running=false; $("#run").disabled=false;
+}
+function summary(q){
+  const okP=PIPES.filter(p=>isOk(q,p.k)); const best=okP.slice().sort((a,b)=>q[a.k].tok-q[b.k].tok)[0];
+  const mx=Math.max(...PIPES.map(p=>q[p.k].tok));
+  const col={rag:"var(--rag)",graph:"var(--graph)",agent:"var(--agent)"};
+  $("#vb").className="verdictbar"; $("#vb").style.setProperty("--c",col[best.k]);
+  $("#vb").innerHTML=`<div class="vb-top"><span class="pill" style="background:rgba(255,255,255,.08);color:var(--ink)">${okP.length===1?"Only correct answer":"Cheapest correct"}</span><span class="win"><b>${best.name}</b> · ${fmt(q[best.k].tok)} tokens</span></div>
+   <div class="vb-take">${q.take}</div>
+   <div class="bars">${PIPES.map(p=>`<div class="bar"><span>${p.name.replace("Agentic GraphRAG","Agent")}</span><div class="track"><div class="fill" style="background:${col[p.k]};opacity:${isOk(q,p.k)?1:.35}" data-w="${q[p.k].tok/mx*100}"></div></div><b>${fmt(q[p.k].tok)}</b></div>`).join("")}</div>`;
+  requestAnimationFrame(()=>document.querySelectorAll(".fill").forEach(f=>f.style.width=f.dataset.w+"%"));
+}
+
+/* ------------------------------ wiring ------------------------------ */
+$("#run").onclick=run;
+$("#pres").onclick=()=>document.body.classList.toggle("presenter");
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{toast(b.dataset.m==="live"?"Live mode arrives in the working demo; this preview replays recorded results":"Replay mode")});
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.code==="Space"){e.preventDefault();run()}
+  else if(e.key==="ArrowRight")select(Math.min(Q.length-1,cur+1));
+  else if(e.key==="ArrowLeft")select(Math.max(0,cur-1));
+  else if(e.key.toLowerCase()==="p")document.body.classList.toggle("presenter");
+});
+renderScore(); select(+(params.get("q")||1)-1);
+if(params.has("presenter")) document.body.classList.add("presenter");
+if(params.has("auto")||params.has("instant")) setTimeout(run,300);
+</script>
+</body>
+</html>

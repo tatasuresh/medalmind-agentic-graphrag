@@ -1,0 +1,4 @@
+-r requirements.txt
+uvicorn>=0.30
+tqdm
+tiktoken

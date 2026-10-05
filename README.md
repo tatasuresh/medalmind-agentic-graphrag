@@ -64,11 +64,32 @@ Design choices worth knowing:
 - **Loop guard.** Repeating an identical tool call returns an error that pushes the agent to change strategy.
 - **Metering.** `llm.py` counts input, output and embedding tokens and latency per question, thread-safely.
 
+## Live demo
+
+A web app runs all three pipelines side by side on the same question and streams every step: which agent acted, which tool it called, the result, and the running token count. You can pick one of ten sample questions or type your own.
+
+- **Live mode** calls the real pipelines, TigerGraph and the LLM through a Python API (`api/index.py`, FastAPI) that streams newline-delimited JSON events from three concurrent threads.
+- **Replay mode** plays back real recorded runs from `public/cassettes/` with their original timings, so the samples work with no database or network. Cassettes are genuine recordings made with `python -m demo.record`. Agent behaviour varies between runs; for example, on `eval-001` the agent now exhausts its step budget where the benchmark run succeeded.
+- **Typed questions** have no reference answer, so the app reports whether the three systems agree and which was cheapest, and leaves the evidence in each column for you to judge.
+- **Guards for a public link:** each visitor gets 8 live runs per hour and the site 400 per day (counters live in TigerGraph, shared by all serverless instances); past the limit the samples fall back to replay. The agent has a 50 s wall-clock budget in the live app (the benchmark has none).
+- **TigerGraph auto-stops** when idle. The app detects this, offers a "Wake TigerGraph" button (calls the Savanna API, 1-3 minutes) and replays samples meanwhile.
+
+Run it locally:
+
+```bash
+pip install -r requirements-dev.txt
+python demo/prepare_data.py           # builds data/ (float16 vectors + gzipped chunks, ~60 MB) from results/
+python demo/setup_quota.py            # one time: adds the Quota vertex to the graph
+uvicorn api.index:app --port 8000     # open http://localhost:8000
+```
+
+Deploy to Vercel: `vercel deploy --prod`, with these environment variables set on the project: `OPENAI_API_KEY`, `OPENAI_CHAT_MODEL`, `OPENAI_EMBED_MODEL`, `TG_HOST`, `TG_GRAPH`, `TG_USERNAME`, `TG_PASSWORD`, `TG_SECRET` (Savanna API key, used only to wake the workspace), `TG_WORKGROUP`, `TG_WORKSPACE`, `IP_HOURLY_CAP`, `DAY_CAP`, `QUOTA_SALT`. The deployed vector index is float16, so retrieval can differ very slightly from the benchmark's float32 index.
+
 ## Reproduce
 
 ```bash
 cd agentic-graphrag
-python -m venv .venv && .venv/Scripts/pip install -r requirements.txt     # Windows; use .venv/bin on Linux/macOS
+python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt     # Windows; use .venv/bin on Linux/macOS
 cp .env.example .env        # fill in OPENAI_API_KEY, TG_HOST, TG_USERNAME, TG_PASSWORD
 # 1. create the schema in your TigerGraph Savanna workspace
 python -c "import tg; print(tg.gsql(open('ingest/schema.gsql').read()))"

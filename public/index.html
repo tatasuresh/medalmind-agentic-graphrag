@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedalMindAgent Live</title>
+<meta name="description" content="Compare RAG, GraphRAG and Agentic GraphRAG on the same question, live on TigerGraph.">
+<style>
+:root{
+  --bg:#0A0F1A; --panel:#111827; --panel2:#0E1524; --line:#1F2A3D; --ink:#E7ECF4; --mute:#8FA0B8; --dim:#5D6E87;
+  --rag:#94A3B8; --graph:#4C8DD6; --agent:#F26B21; --ok:#34D399; --bad:#F87171; --warn:#FBBF24;
+  --a-link:#2DD4BF; --a-agg:#F26B21; --a-trav:#A78BFA; --a-ret:#60A5FA; --a-eval:#F472B6; --a-orch:#CBD5E1; --a-gen:#E2E8F0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:clamp(11px,calc(100vw/120),19px)} /* 16px at 1920 wide; layout is in rem so it scales */
+body{background:radial-gradient(120rem 60rem at 70% -10%,#142038 0%,var(--bg) 55%);color:var(--ink);font-family:Calibri,"Segoe UI",system-ui,-apple-system,sans-serif;font-size:1rem;min-height:100vh;display:flex;flex-direction:column}
+h1,h2,h3,.serif{font-family:Cambria,Georgia,serif}
+.mono{font-family:Consolas,"Cascadia Mono",Menlo,monospace}
+button,input{font:inherit;color:inherit}
+
+header{min-height:4rem;flex:none;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.5rem 1.5rem;border-bottom:1px solid var(--line);background:rgba(10,15,26,.7);backdrop-filter:blur(6px);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:.8rem}
+.brand svg{width:2.2rem;height:2.2rem}
+.brand b{font-family:Cambria,Georgia,serif;font-size:1.45rem}
+.brand b i{font-style:normal;color:var(--agent)}
+.brand span{color:var(--mute);font-size:.88rem;margin-left:.3rem;padding-left:.9rem;border-left:1px solid var(--line)}
+.sp{flex:1}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:.2rem}
+.seg button{border:0;background:transparent;color:var(--mute);font-weight:700;font-size:.85rem;padding:.35rem 1rem;border-radius:99px;cursor:pointer}
+.seg button.on{background:var(--agent);color:#fff}
+.chip{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--mute);background:var(--panel);border:1px solid var(--line);padding:.35rem .8rem;border-radius:99px;white-space:nowrap}
+.chip i{width:.55rem;height:.55rem;border-radius:50%;background:var(--dim)}
+.chip.up i{background:var(--ok);box-shadow:0 0 .6rem var(--ok)}
+.chip.down i{background:var(--warn)}
+.chip.waking i{background:var(--warn);animation:pulse 1s infinite}
+.chip button{background:var(--agent);border:0;color:#fff;font-weight:700;font-size:.75rem;padding:.15rem .6rem;border-radius:99px;cursor:pointer}
+.btn-ghost{background:transparent;border:1px solid var(--line);font-size:.85rem;padding:.4rem .9rem;border-radius:.6rem;cursor:pointer}
+.btn-ghost:hover{border-color:var(--mute)}
+
+.shell{flex:1;display:grid;grid-template-columns:17.5rem minmax(0,1fr);min-height:0}
+body.presenter .shell{grid-template-columns:minmax(0,1fr)}
+body.presenter aside,body.presenter .chip,body.presenter .seg,body.presenter .askbar,body.presenter .notice{display:none}
+aside{border-right:1px solid var(--line);padding:1.1rem 1rem;display:flex;flex-direction:column;gap:1.1rem;background:rgba(10,15,26,.45)}
+.label{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700;margin-bottom:.5rem}
+.step{display:flex;align-items:center;gap:.7rem;padding:.5rem .65rem;border-radius:.7rem;cursor:pointer;border:1px solid transparent}
+.step:hover{background:var(--panel)}
+.step.on{background:var(--panel);border-color:var(--line)}
+.step .n{width:1.6rem;height:1.6rem;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.8rem;background:#1A2438;color:var(--mute);flex:none}
+.step.on .n{background:var(--agent);color:#fff}
+.step.done .n{background:#14301F;color:var(--ok)}
+.step .t{font-weight:700;font-size:.92rem;line-height:1.15}
+.step .s{font-size:.72rem;color:var(--dim)}
+.stamp{margin-left:auto;font-size:.62rem;font-weight:800;letter-spacing:.05em;padding:.15rem .4rem;border-radius:.4rem;text-transform:uppercase;opacity:0;transition:opacity .4s;text-align:center;line-height:1.1}
+.step.done .stamp{opacity:1}
+.stamp.rag{background:rgba(148,163,184,.18);color:var(--rag)}.stamp.graph{background:rgba(76,141,214,.18);color:var(--graph)}.stamp.agent{background:rgba(242,107,33,.18);color:var(--agent)}
+.guide{background:var(--panel);border:1px solid var(--line);border-radius:.9rem;padding:.8rem}
+.guide .row{display:flex;gap:.6rem;align-items:flex-start;padding:.45rem 0;border-top:1px solid var(--line);opacity:.4;transition:opacity .5s}
+.guide .row:first-of-type{border-top:0}.guide .row.lit{opacity:1}
+.guide .tag{flex:none;font-size:.64rem;font-weight:800;padding:.18rem .45rem;border-radius:.4rem;margin-top:.1rem;opacity:1}
+.guide .q{font-size:.82rem;line-height:1.25}
+.fine{font-size:.74rem;color:var(--dim);line-height:1.4}
+.fine a{color:var(--mute)}
+
+main{padding:1rem 1.5rem 1.2rem;display:flex;flex-direction:column;gap:.9rem;min-width:0}
+.notice{display:none;background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.35);color:var(--warn);border-radius:.8rem;padding:.65rem 1rem;font-size:.92rem;align-items:center;gap:1rem}
+.notice.on{display:flex}.notice b{color:#fff}.notice button{margin-left:auto;background:var(--warn);color:#1a1300;border:0;font-weight:800;padding:.35rem .9rem;border-radius:.6rem;cursor:pointer}
+.askbar{background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:.8rem 1rem}
+.askrow{display:flex;gap:.7rem}
+.askrow input{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:.8rem;padding:.75rem 1rem;font-size:1.05rem;outline:none}
+.askrow input:focus{border-color:var(--agent);box-shadow:0 0 0 .2rem rgba(242,107,33,.18)}
+.askrow input::placeholder{color:var(--dim)}
+.chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem;align-items:center}
+.chips .lbl{font-size:.74rem;color:var(--dim)}
+.try{background:var(--panel2);border:1px solid var(--line);color:var(--mute);font-size:.8rem;padding:.25rem .7rem;border-radius:99px;cursor:pointer}
+.try:hover{color:var(--ink);border-color:var(--mute)}
+.primary{border:0;background:var(--agent);color:#fff;font-weight:800;font-size:1rem;padding:.75rem 1.4rem;border-radius:.8rem;cursor:pointer;box-shadow:0 .4rem 1.4rem rgba(242,107,33,.3);white-space:nowrap}
+.primary:hover{filter:brightness(1.08)}.primary:disabled{filter:grayscale(.6) brightness(.7);cursor:default;box-shadow:none}
+.qbar{display:flex;align-items:center;gap:1.5rem;background:linear-gradient(180deg,#131C2E,#0F1727);border:1px solid var(--line);border-radius:1rem;padding:.9rem 1.3rem}
+.qbar .meta{display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem;font-size:.78rem;color:var(--mute);flex-wrap:wrap}
+.pill{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:.18rem .6rem;border-radius:99px;background:rgba(242,107,33,.14);color:var(--agent)}
+.pill.soft{background:rgba(255,255,255,.07);color:var(--mute)}
+.qbar h2{font-size:1.5rem;line-height:1.25;font-weight:700;overflow-wrap:anywhere}
+.qbar .why{color:var(--mute);font-size:.9rem;margin-top:.35rem}
+.run kbd{font:inherit;font-size:.7rem;background:rgba(255,255,255,.22);padding:.1rem .45rem;border-radius:.35rem;margin-left:.4rem}
+
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;min-height:30rem}
+.col{--c:var(--rag);background:var(--panel);border:1px solid var(--line);border-radius:1rem;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.col.graph{--c:var(--graph)}.col.agent{--c:var(--agent)}
+.col::before{content:"";position:absolute;inset:0 0 auto 0;height:.22rem;background:var(--c)}
+.col.run-on{box-shadow:0 0 0 1px var(--c),0 0 2.5rem -.8rem var(--c)}
+.ch{padding:.9rem 1.1rem .45rem;display:flex;align-items:baseline;gap:.7rem;flex-wrap:wrap}
+.ch h3{font-size:1.2rem;color:var(--c)}.ch small{color:var(--dim);font-size:.8rem}
+.metrics{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:.6rem;padding:0 1.1rem .7rem}
+.m{background:var(--panel2);border:1px solid var(--line);border-radius:.7rem;padding:.45rem .7rem}
+.m b{display:block;font-size:1.55rem;font-family:Cambria,Georgia,serif;font-variant-numeric:tabular-nums;line-height:1.1}
+.m:first-child b{color:var(--c)}
+.m span{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.ans{margin:0 1.1rem .7rem;border-radius:.8rem;border:1px solid var(--line);background:var(--panel2);padding:.65rem .95rem;min-height:6rem;display:flex;flex-direction:column;justify-content:center;transition:border-color .4s,background .4s}
+.ans .lbl{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700;display:flex;justify-content:space-between;gap:.5rem}
+.ans .val{font-family:Cambria,Georgia,serif;font-size:1.5rem;line-height:1.2;margin-top:.15rem;overflow-wrap:anywhere}
+.ans.pending .val{color:var(--dim);font-size:1rem;font-family:Calibri,system-ui,sans-serif}
+.ans.ok{border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.07)}
+.ans.bad{border-color:rgba(248,113,113,.55);background:rgba(248,113,113,.07)}
+.ans.neutral{border-color:var(--c)}
+.verdict{font-weight:800;letter-spacing:.06em;animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.ok .verdict{color:var(--ok)}.bad .verdict{color:var(--bad)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.tl{overflow-y:auto;max-height:26rem;padding:.2rem 1.1rem .8rem;display:flex;flex-direction:column;gap:.5rem;scrollbar-width:thin}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:.7rem;padding:.5rem .75rem;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.2rem .7rem;align-items:center;animation:in .35s ease both;flex:none}
+@keyframes in{from{opacity:0;transform:translateY(.6rem)}to{opacity:1;transform:none}}
+.badge{font-size:.64rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.15rem .5rem;border-radius:.4rem;color:#0A0F1A;background:var(--bc,#CBD5E1);white-space:nowrap}
+.card .tool{font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .tool em{font-style:normal;color:var(--dim)}
+.card .time{font-size:.72rem;color:var(--dim);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card .res{grid-column:2/4;font-size:.82rem;color:var(--mute);overflow-wrap:anywhere}
+.card.run{border-color:var(--c)}.card.run .res{color:var(--dim)}
+.card.warn{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.06)}.card.warn .res{color:var(--warn)}
+.card.fin{border-color:rgba(242,107,33,.5)}
+.card.err{border-color:rgba(248,113,113,.5)}.card.err .res{color:var(--bad)}
+.think{font-size:.78rem;color:var(--dim);padding:.25rem .2rem;display:flex;gap:.5rem;align-items:center;flex:none}
+.think i{width:.5rem;height:.5rem;border-radius:50%;background:var(--c);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25;transform:scale(.7)}}
+
+.bottom{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1rem}
+.verdictbar{background:linear-gradient(180deg,#131C2E,#0F1727);border:1px solid var(--line);border-radius:1rem;padding:.9rem 1.2rem;min-height:8.5rem}
+.verdictbar.empty{display:grid;place-items:center;color:var(--dim);text-align:center}
+.vb-top{display:flex;align-items:center;gap:.8rem;margin-bottom:.5rem;flex-wrap:wrap}
+.vb-top .win{font-family:Cambria,Georgia,serif;font-size:1.25rem}.vb-top .win b{color:var(--c)}
+.vb-take{color:var(--mute);font-size:.93rem;line-height:1.4;margin-bottom:.45rem}
+.vb-ans{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.6rem}
+.vb-ans span{font-size:.8rem;background:var(--panel2);border:1px solid var(--line);border-radius:.5rem;padding:.2rem .6rem;color:var(--mute)}
+.vb-ans span b{color:var(--ink)}
+.bars{display:grid;gap:.35rem}
+.bar{display:grid;grid-template-columns:5.5rem 1fr 4.2rem;gap:.6rem;align-items:center;font-size:.8rem;color:var(--mute)}
+.bar .track{height:.55rem;background:#182236;border-radius:99px;overflow:hidden}
+.bar .fill{height:100%;border-radius:99px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bar b{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.score{background:var(--panel);border:1px solid var(--line);border-radius:1rem;padding:.9rem 1.1rem}
+.score .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem}
+.sc{--c:var(--rag);background:var(--panel2);border:1px solid var(--line);border-radius:.8rem;padding:.5rem .75rem;border-top:.18rem solid var(--c)}
+.sc.graph{--c:var(--graph)}.sc.agent{--c:var(--agent)}
+.sc h4{font-size:.8rem;color:var(--c)}
+.sc .big{font-family:Cambria,Georgia,serif;font-size:1.5rem;font-variant-numeric:tabular-nums}.sc .big small{font-size:.9rem;color:var(--dim)}
+.sc div{font-size:.74rem;color:var(--dim)}.sc div b{color:var(--mute);font-variant-numeric:tabular-nums}
+.toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:#1A2438;border:1px solid var(--line);padding:.6rem 1.1rem;border-radius:.7rem;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .3s;z-index:9;max-width:90vw}
+.toast.on{opacity:1}
+select{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:.5rem;padding:.3rem .5rem;font-size:.82rem}
+body.presenter main{padding:1.2rem 3rem}
+body.presenter .qbar h2{font-size:2rem}body.presenter .m b{font-size:2rem}body.presenter .card .tool,body.presenter .card .res{font-size:1rem}body.presenter .ans .val{font-size:1.8rem}
+
+@media (max-width:1000px){
+  html{font-size:15px}
+  .shell{grid-template-columns:1fr}
+  aside{border-right:0;border-bottom:1px solid var(--line)}
+  .cols{grid-template-columns:1fr}.bottom{grid-template-columns:1fr}
+  .qbar{flex-direction:column;align-items:stretch}.askrow{flex-direction:column}
+  .brand span{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#F26B21"/><circle cx="24" cy="24" r="15" fill="none" stroke="#fff" stroke-width="2.2" opacity=".9"/><g stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M24 24 L24 11"/><path d="M24 24 L35 30"/><path d="M24 24 L13 30"/></g><g fill="#fff"><circle cx="24" cy="11" r="3"/><circle cx="35" cy="30" r="3"/><circle cx="13" cy="30" r="3"/><circle cx="24" cy="24" r="3.6"/></g></svg>
+    <b>MedalMind<i>Agent</i></b><span>RAG answers. GraphRAG connects. MedalMindAgent investigates.</span>
+  </div>
+  <div class="sp"></div>
+  <div class="seg" id="mode" role="group" aria-label="Run mode"><button data-m="live" class="on">Live</button><button data-m="replay">Replay</button></div>
+  <select id="speed" title="Replay speed" style="display:none"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+  <div class="chip" id="tgchip"><i></i><span id="tgtxt">TigerGraph…</span></div>
+  <div class="chip" id="qchip" style="display:none"><i style="background:var(--ok)"></i><span id="qtxt"></span></div>
+  <button class="btn-ghost" id="pres">Presenter · P</button>
+</header>
+
+<div class="shell">
+  <aside>
+    <div>
+      <div class="label">The story · 6 questions</div>
+      <div id="list"></div>
+    </div>
+    <div>
+      <div class="label">More samples</div>
+      <div id="more"></div>
+    </div>
+    <div class="guide">
+      <div class="label">When to use what</div>
+      <div class="row" id="g-rag"><span class="tag stamp rag">RAG</span><span class="q">Look up one named event</span></div>
+      <div class="row" id="g-graph"><span class="tag stamp graph">GraphRAG</span><span class="q">Rank within one sport and Games</span></div>
+      <div class="row" id="g-agent"><span class="tag stamp agent">Agent</span><span class="q">Count, hop through time, find an event by venue and date</span></div>
+    </div>
+    <p class="fine">Answers come only from the provided corpus: 2,951 Wikipedia articles, mostly Olympic events (1896–2022). Knowledge graph on TigerGraph Savanna.</p>
+  </aside>
+
+  <main>
+    <div class="notice" id="notice"><span id="noticetxt"></span><button id="noticebtn" style="display:none"></button></div>
+
+    <section class="askbar">
+      <div class="askrow">
+        <input id="ask" type="text" maxlength="400" autocomplete="off" placeholder="Ask your own question about the Olympic events in the corpus…" aria-label="Your question">
+        <button class="primary" id="askbtn">Ask all three</button>
+      </div>
+      <div class="chips"><span class="lbl">Try:</span><span id="tries"></span></div>
+    </section>
+
+    <section class="qbar">
+      <div style="flex:1;min-width:0">
+        <div class="meta"><span class="pill" id="qtype"></span><span id="qid" class="mono"></span><span id="qn"></span><span class="pill soft" id="qmode" style="display:none"></span></div>
+        <h2 id="qtext"></h2>
+        <div class="why" id="qwhy"></div>
+      </div>
+      <button class="primary run" id="run">▶ Run all three <kbd>Space</kbd></button>
+    </section>
+
+    <section class="cols" id="cols"></section>
+
+    <section class="bottom">
+      <div class="verdictbar empty" id="vb">Run a question to compare the three systems</div>
+      <div class="score">
+        <div class="label">Scoreboard · sample questions run so far</div>
+        <div class="grid" id="score"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ constants */
+const PIPES = [
+  {p:"rag",      k:"rag",   name:"RAG",              sub:"embed · retrieve · 1 LLM call",    cls:""},
+  {p:"graphrag", k:"graph", name:"GraphRAG",         sub:"fixed graph recipe · 1 LLM call",  cls:"graph"},
+  {p:"agentic",  k:"agent", name:"Agentic GraphRAG", sub:"plans · acts · evaluates · stops", cls:"agent"}];
+const BADGE = {EntityLinker:"var(--a-link)",Aggregator:"var(--a-agg)",GraphTraverser:"var(--a-trav)",Retriever:"var(--a-ret)",EvidenceEvaluator:"var(--a-eval)",Orchestrator:"var(--a-orch)",Generator:"var(--a-gen)"};
+const TAG = {rag:"RAG",graph:"GraphRAG",agent:"Agent"};
+const TRIES = [
+  "How many swimming events at the 2012 Summer Olympics had more than 40 competitors?",
+  "Which judo event at the 2016 Summer Olympics had the highest number of competitors?",
+  "Who won the gold medal in the men's 100 metres athletics event at the Summer Olympics held immediately before 2016?",
+  "How many nations competed in Swimming at the 2008 Summer Olympics – Men's 100 metre freestyle?"];
+
+/* ------------------------------------------------------------------ helpers */
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const norm = s => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g,"");
+function h(tag, cls, text){const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e}
+function toast(t,ms=2600){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>e.classList.remove("on"),ms)}
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+function isCorrect(ref, ans){
+  if(ref==null) return null;
+  if(/^\d+$/.test(ref)){const m=String(ans).match(/\d[\d,]*/); return !!m && m[0].replace(/,/g,"")===ref}
+  const a=norm(ans), r=norm(ref); return a.length>1 && (a.includes(r) || r.includes(a));
+}
+
+/* ------------------------------------------------------------------ state */
+let LINEUP=[], mode="live", health={tigergraph:"unknown"}, cur=null, running=false, runToken=0, speed=2;
+const score={rag:{ok:0,tok:0},graph:{ok:0,tok:0},agent:{ok:0,tok:0}}, scored=new Set(), done=new Set();
+let R=null;   // per-run state
+
+/* ------------------------------------------------------------------ left rail + selection */
+function renderLists(){
+  const mk=(items,offset)=>items.map((q,i)=>{
+    const d=document.createElement("div"); d.className="step"+(cur&&cur.qid===q.qid?" on":"")+(done.has(q.qid)?" done":"");
+    d.innerHTML=""; const n=h("div","n",done.has(q.qid)?"✓":String(offset+i+1));
+    const t=document.createElement("div"); t.append(h("div","t",q.act),h("div","s",q.type));
+    const st=h("span","stamp "+q.tier,(q.tierNote?q.tierNote+" ":"")+TAG[q.tier]);
+    d.append(n,t,st); d.onclick=()=>selectSample(q); return d});
+  const story=LINEUP.filter(q=>q.group==="story"), more=LINEUP.filter(q=>q.group==="more");
+  $("#list").replaceChildren(...mk(story,0)); $("#more").replaceChildren(...mk(more,story.length));
+}
+function showQuestion(q){
+  cur=q; $("#qtype").textContent=q.type||"Your question"; $("#qid").textContent=q.qid||"";
+  const idx=q.qid?LINEUP.findIndex(x=>x.qid===q.qid):-1;
+  $("#qn").textContent=idx>=0&&q.group==="story"?`Question ${idx+1} of 6`:(q.qid?"Sample":"Typed question");
+  $("#qtext").textContent=q.q; $("#qwhy").textContent=q.why||"No reference answer: compare the three answers and the evidence each system used.";
+  const qm=$("#qmode"); if(q.replay_only){qm.style.display="";qm.textContent="Replayed: takes ~60 s live"}else qm.style.display="none";
+  renderLists(); renderCols(); resetBanner();
+}
+function selectSample(q){ if(running) return; showQuestion(q); $("#ask").value=""; }
+
+/* ------------------------------------------------------------------ columns */
+function renderCols(){
+  $("#cols").replaceChildren(...PIPES.map(P=>{
+    const col=h("div","col "+P.cls); col.id="col-"+P.p;
+    const ch=h("div","ch"); ch.append(h("h3",null,P.name),h("small",null,P.sub));
+    const mt=h("div","metrics");
+    for(const [id,label,init] of [["tok","tokens","0"],["sec","time","0.0 s"],["stp","steps","0"]]){
+      const m=h("div","m"); const b=h("b",null,init); b.id=`${id}-${P.p}`; m.append(b,h("span",null,label)); mt.append(m)}
+    const ans=h("div","ans pending"); ans.id="ans-"+P.p;
+    const lbl=h("div","lbl"); const vd=h("span","verdict"); vd.id="vd-"+P.p; lbl.append(h("span",null,"Answer"),vd);
+    const val=h("div","val","waiting for run"); val.id="val-"+P.p; ans.append(lbl,val);
+    const tl=h("div","tl"); tl.id="tl-"+P.p;
+    col.append(ch,mt,ans,tl); return col}));
+}
+function resetBanner(){const v=$("#vb"); v.className="verdictbar empty"; v.textContent="Run a question to compare the three systems"}
+function renderScore(){
+  $("#score").replaceChildren(...PIPES.map(P=>{const s=score[P.k], n=scored.size;
+    const d=h("div","sc "+P.cls); d.append(h("h4",null,P.name));
+    const big=h("div","big",String(s.ok)); big.append(h("small",null,` / ${n}`)); d.append(big);
+    const a=h("div",null,"tokens "); a.append(h("b",null,fmt(s.tok))); const b=h("div",null,"per correct "); b.append(h("b",null,s.ok?fmt(s.tok/s.ok):"–")); d.append(a,b); return d}));
+}
+
+/* ------------------------------------------------------------------ event handling (shared by live stream and replay) */
+function countTo(el,to,ms=500){
+  clearInterval(el._t); const from=+(el.dataset.v||0), steps=Math.max(1,Math.round(ms/30)); let k=0; el.dataset.v=to;
+  el._t=setInterval(()=>{k++;const e=1-Math.pow(1-k/steps,3);el.textContent=fmt(from+(to-from)*e);if(k>=steps){clearInterval(el._t);el.textContent=fmt(to)}},30);
+}
+function newRun(){
+  R={t0:null,ticker:null,cols:{}};
+  for(const P of PIPES) R.cols[P.p]={cards:{},steps:0,answered:false,result:null,failed:false};
+}
+function elapsedLabel(){return ((performance.now()-R.t0)/1000*(R.speed||1)).toFixed(1)+" s"}
+function handle(e, token){
+  if(token!==runToken) return;
+  if(e.type==="start"){
+    R.t0=performance.now();
+    R.ticker=setInterval(()=>{for(const P of PIPES) if(!R.cols[P.p].answered&&!R.cols[P.p].failed) $("#sec-"+P.p).textContent=elapsedLabel()},100);
+    PIPES.forEach(P=>$("#col-"+P.p).classList.add("run-on")); return}
+  if(e.type==="done"){finishRun(token); return}
+  const P=PIPES.find(x=>x.p===e.p); if(!P) return;
+  const C=R.cols[P.p], tl=$("#tl-"+P.p);
+  const clearThink=()=>{const t=tl.querySelector(".think"); if(t) t.remove()};
+  if(e.type==="thinking"){clearThink(); const t=h("div","think"); t.append(document.createElement("i"),h("span",null,"Orchestrator is choosing the next action…")); tl.append(t); tl.scrollTop=tl.scrollHeight; return}
+  if(e.type==="begin"){
+    clearThink();
+    const c=h("div","card run"); c.style.setProperty("--bc",BADGE[e.agent]||"#CBD5E1");
+    c.append(h("span","badge",e.agent)); const tool=h("span","tool mono"); tool.append(h("em",null,"› "),document.createTextNode(e.tool)); c.append(tool,h("span","time","running"),h("span","res","working…"));
+    tl.append(c); C.cards[e.n]=c; tl.scrollTop=tl.scrollHeight; return}
+  if(e.type==="step"){
+    clearThink(); let c=C.cards[e.n];
+    if(!c){c=h("div","card"); c.append(h("span","badge",e.agent),h("span","tool mono",e.tool),h("span","time"),h("span","res")); c.style.setProperty("--bc",BADGE[e.agent]||"#CBD5E1"); tl.append(c); C.cards[e.n]=c}
+    c.classList.remove("run"); if(e.warn) c.classList.add("warn"); if(e.fin&&P.p==="agentic") c.classList.add("fin");
+    c.querySelector(".time").textContent=(e.sec??0).toFixed(1)+" s"; c.querySelector(".res").textContent=e.res||"";
+    C.steps++; $("#stp-"+P.p).textContent=C.steps; countTo($("#tok-"+P.p),e.tok||0); tl.scrollTop=tl.scrollHeight; return}
+  if(e.type==="answer"){
+    clearThink(); C.answered=true; C.result=e; $("#col-"+P.p).classList.remove("run-on");
+    $("#sec-"+P.p).textContent=(e.seconds).toFixed(1)+" s"; countTo($("#tok-"+P.p),e.tokens); $("#stp-"+P.p).textContent=e.steps||C.steps;
+    const ok=isCorrect(cur.ref,e.answer), box=$("#ans-"+P.p);
+    box.className="ans "+(ok===null?"neutral":ok?"ok":"bad"); $("#val-"+P.p).textContent=e.answer||"(no answer)";
+    $("#vd-"+P.p).textContent=ok===null?"":ok?"✓ CORRECT":"✗ WRONG"; return}
+  if(e.type==="error"){
+    clearThink(); C.failed=true; $("#col-"+P.p).classList.remove("run-on");
+    const c=h("div","card err"); c.append(h("span","badge","Error"),h("span","tool"),h("span","time"),h("span","res",e.message||"This pipeline failed")); tl.append(c);
+    $("#ans-"+P.p).className="ans bad"; $("#val-"+P.p).textContent="Unavailable"; $("#vd-"+P.p).textContent="✗ ERROR"}
+}
+
+function finishRun(token){
+  if(token!==runToken) return;
+  clearInterval(R.ticker); PIPES.forEach(P=>$("#col-"+P.p).classList.remove("run-on"));
+  summary(); running=false; $("#run").disabled=false; $("#askbtn").disabled=false;
+  if(cur.qid&&!done.has(cur.qid)){done.add(cur.qid)}
+  if(cur.qid&&cur.ref!=null&&!scored.has(cur.qid)&&PIPES.every(P=>R.cols[P.p].result)){
+    scored.add(cur.qid); PIPES.forEach(P=>{const r=R.cols[P.p].result; if(isCorrect(cur.ref,r.answer)) score[P.k].ok++; score[P.k].tok+=r.tokens});
+    const g=document.getElementById("g-"+cur.tier); if(g) g.classList.add("lit")}
+  renderScore(); renderLists();
+}
+function summary(){
+  const rs=PIPES.map(P=>({P,r:R.cols[P.p].result})).filter(x=>x.r); const v=$("#vb");
+  if(!rs.length){v.className="verdictbar empty"; v.textContent="No pipeline returned an answer. Please try again."; return}
+  const col={rag:"var(--rag)",graph:"var(--graph)",agent:"var(--agent)"}, mx=Math.max(...rs.map(x=>x.r.tokens));
+  let head, c="var(--ink)", take=cur.lesson||"";
+  if(cur.ref!=null){
+    const okP=rs.filter(x=>isCorrect(cur.ref,x.r.answer)).sort((a,b)=>a.r.tokens-b.r.tokens);
+    if(okP.length){const b=okP[0]; c=col[b.P.k]; head=[okP.length===1?"Only correct answer":"Cheapest correct",`${b.P.name} · ${fmt(b.r.tokens)} tokens`]}
+    else {head=["No match","None matched the reference answer"]; take=take||"Compare the evidence in each column."}
+  } else {
+    const ans=new Set(rs.map(x=>norm(x.r.answer))), best=rs.slice().sort((a,b)=>a.r.tokens-b.r.tokens)[0];
+    head=[ans.size===1?"All three agree":"Answers differ",`Cheapest: ${best.P.name} · ${fmt(best.r.tokens)} tokens`]; c=col[best.P.k];
+    take=ans.size===1?"All systems return the same answer, so the cheapest one is enough for this question.":"The systems disagree. There is no reference answer for typed questions, so check each column's evidence to see which one found the right records.";
+  }
+  v.className="verdictbar"; v.style.setProperty("--c",c); v.replaceChildren();
+  const top=h("div","vb-top"); top.append(h("span","pill soft",head[0]),(()=>{const w=h("span","win"); const b=h("b",null,head[1]); w.append(b); return w})()); v.append(top);
+  if(take) v.append(h("div","vb-take",take));
+  const ansRow=h("div","vb-ans"); rs.forEach(x=>{const s=h("span",null,x.P.name+": "); s.append(h("b",null,String(x.r.answer).slice(0,60))); ansRow.append(s)}); v.append(ansRow);
+  const bars=h("div","bars"); rs.forEach(x=>{const ok=cur.ref==null||isCorrect(cur.ref,x.r.answer);
+    const row=h("div","bar"); const tr=h("div","track"); const f=h("div","fill"); f.style.background=col[x.P.k]; f.style.opacity=ok?1:.35; f.dataset.w=x.r.tokens/mx*100; tr.append(f);
+    row.append(h("span",null,x.P.name.replace("Agentic GraphRAG","Agent")),tr,h("b",null,fmt(x.r.tokens))); bars.append(row)}); v.append(bars);
+  requestAnimationFrame(()=>v.querySelectorAll(".fill").forEach(f=>f.style.width=f.dataset.w+"%"));
+}
+
+/* ------------------------------------------------------------------ running: live stream / replay */
+const queue=[]; let pumping=false;
+function enqueue(e,token){queue.push([e,token]); if(!pumping) pump()}
+async function pump(){pumping=true; while(queue.length){const [e,t]=queue.shift(); handle(e,t); if(queue.length>2) await sleep(110)} pumping=false}
+
+async function runLive(text,token){
+  const res=await fetch("/api/run",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({q:text})});
+  if(!res.ok){const j=await res.json().catch(()=>({})); const err=new Error(j.message||`HTTP ${res.status}`); err.code=j.error||String(res.status); throw err}
+  const reader=res.body.getReader(), dec=new TextDecoder(); let buf="", sawDone=false;
+  for(;;){const {value,done:d}=await reader.read(); if(d) break; buf+=dec.decode(value,{stream:true});
+    let i; while((i=buf.indexOf("\n"))>=0){const line=buf.slice(0,i); buf=buf.slice(i+1); if(line.trim()){const e=JSON.parse(line); if(e.type==="done") sawDone=true; enqueue(e,token)}}}
+  if(!sawDone) enqueue({type:"done"},token);
+}
+async function runReplay(q,token){
+  const res=await fetch(`cassettes/${q.qid}.json`); if(!res.ok) throw new Error("No recorded run for this question");
+  const data=await res.json(); R.speed=speed;
+  for(const e of data.events){setTimeout(()=>handle(e,token), e.t*1000/speed)}
+}
+async function run(){
+  if(running||!cur) return;
+  const token=++runToken; running=true; $("#run").disabled=true; $("#askbtn").disabled=true; queue.length=0;
+  renderCols(); newRun(); resetBanner(); $("#vb").textContent="Running all three systems on the same question…";
+  const isSample=!!cur.qid;
+  let useReplay = mode==="replay" || (isSample && cur.replay_only);
+  if(!useReplay && health.tigergraph!=="up"){
+    if(isSample){useReplay=true; toast("TigerGraph is asleep, so this sample is replayed from a recorded run.")}
+    else {running=false; $("#run").disabled=false; $("#askbtn").disabled=false; resetBanner(); wakeNotice(); return}
+  }
+  try{
+    if(useReplay){
+      if(!isSample) throw Object.assign(new Error("Typed questions need Live mode."),{code:"replay_text"});
+      $("#qmode").style.display=""; $("#qmode").textContent=cur.replay_only&&mode==="live"?"Replayed: takes ~60 s live":"Replay of a recorded run";
+      await runReplay(cur,token)
+    } else { $("#qmode").style.display="none"; R.speed=1; await runLive(cur.q,token); refreshHealth() }
+  }catch(err){
+    if(token!==runToken) return;
+    if(isSample&&!useReplay&&["quota_hourly","quota_daily","tigergraph_down","quota_unavailable"].includes(err.code)){
+      toast(err.message,4200); try{ R.speed=speed; await runReplay(cur,token); $("#qmode").style.display=""; $("#qmode").textContent="Replay of a recorded run"; return }catch(_){ }
+    }
+    running=false; $("#run").disabled=false; $("#askbtn").disabled=false; clearInterval(R&&R.ticker); resetBanner();
+    $("#vb").textContent=err.message||"Something went wrong. Please try again."; toast(err.message||"Something went wrong",4200);
+    if(err.code==="tigergraph_down") refreshHealth();
+  }
+}
+function askTyped(){
+  const text=$("#ask").value.trim(); if(running) return;
+  if(text.length<8){toast("Please type a full question first."); $("#ask").focus(); return}
+  if(mode==="replay"){setMode("live")}
+  showQuestion({q:text,type:"Your question",tier:"agent"}); run();
+}
+
+/* ------------------------------------------------------------------ health / wake / mode */
+function setMode(m){
+  mode=m; document.querySelectorAll("#mode button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));
+  $("#speed").style.display=m==="replay"?"":"none";
+  if(m==="live"&&health.tigergraph==="down") wakeNotice(); else if(m==="live") hideNotice();
+}
+function hideNotice(){$("#notice").classList.remove("on")}
+function wakeNotice(){
+  const n=$("#notice"), b=$("#noticebtn"); n.classList.add("on");
+  $("#noticetxt").replaceChildren(h("b",null,"TigerGraph is asleep. "),document.createTextNode("It auto-stops when idle to save credits. Wake it (about 1–3 minutes) to run live, or use Replay for the samples."));
+  b.style.display=""; b.textContent="Wake TigerGraph"; b.onclick=wake;
+}
+let waking=false;
+async function wake(){
+  if(waking) return; waking=true;
+  try{await fetch("/api/wake",{method:"POST"})}catch(_){}
+  $("#noticetxt").replaceChildren(h("b",null,"Waking TigerGraph… "),document.createTextNode("this takes about 1–3 minutes. Sample questions can be replayed meanwhile."));
+  $("#noticebtn").style.display="none"; setChip("waking","TigerGraph waking…");
+  for(let i=0;i<48;i++){await sleep(8000); await refreshHealth(); if(health.tigergraph==="up") break}
+  waking=false; if(health.tigergraph==="up"){hideNotice(); toast("TigerGraph is ready. Live runs are on.")} else wakeNotice();
+}
+function setChip(state,txt){const c=$("#tgchip"); c.className="chip "+state; c.replaceChildren(document.createElement("i"),h("span",null,txt)); if(state==="down"){const b=h("button",null,"Wake"); b.onclick=wake; c.append(b)}}
+async function refreshHealth(){
+  try{
+    const r=await fetch("/api/health",{cache:"no-store"}); health=await r.json();
+    if(health.tigergraph==="up"){setChip("up","TigerGraph ready"); if(!waking) hideNotice()} else if(!waking) setChip("down","TigerGraph asleep");
+    const q=health.quota; const qc=$("#qchip");
+    if(q&&q.ip_left!=null){qc.style.display=""; $("#qtxt").textContent=`${q.ip_left} live runs left this hour`; qc.firstChild.style.background=q.ip_left>0?"var(--ok)":"var(--bad)"} else qc.style.display="none";
+  }catch(_){ health={tigergraph:"down"}; setChip("down","Backend unreachable") }
+}
+
+/* ------------------------------------------------------------------ boot */
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$("#speed").onchange=e=>speed=+e.target.value;
+$("#run").onclick=run; $("#askbtn").onclick=askTyped;
+$("#ask").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(); askTyped()}});
+$("#pres").onclick=()=>document.body.classList.toggle("presenter");
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT") return;
+  if(e.code==="Space"){e.preventDefault(); run()}
+  else if(e.key==="ArrowRight"||e.key==="ArrowLeft"){const s=LINEUP.filter(q=>q.group==="story"); let i=cur&&cur.qid?s.findIndex(q=>q.qid===cur.qid):-1; i=Math.max(0,Math.min(s.length-1,i+(e.key==="ArrowRight"?1:-1))); selectSample(s[i])}
+  else if(e.key.toLowerCase()==="p") document.body.classList.toggle("presenter");
+});
+TRIES.forEach(t=>{const b=h("button","try",t.length>62?t.slice(0,60)+"…":t); b.title=t; b.onclick=()=>{$("#ask").value=t; $("#ask").focus()}; $("#tries").append(b," ")});
+(async()=>{
+  LINEUP=await (await fetch("lineup.json")).json();
+  const params=new URLSearchParams(location.search);
+  showQuestion(LINEUP.find(q=>q.qid===params.get("q"))||LINEUP[2]); renderScore();
+  await refreshHealth();
+  if(health.tigergraph!=="up"){setMode("replay"); wakeNotice()} else setMode("live");
+  if(params.has("presenter")) document.body.classList.add("presenter");
+  if(params.has("mode")) setMode(params.get("mode"));
+  if(params.has("speed")){speed=+params.get("speed"); $("#speed").value=String(speed)}
+  if(params.has("ask")){$("#ask").value=params.get("ask"); setTimeout(askTyped,300)}
+  else if(params.has("auto")) setTimeout(run,300);
+  setInterval(()=>{if(!running&&!waking) refreshHealth()},60000);
+})();
+</script>
+</body>
+</html>

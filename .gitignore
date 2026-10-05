@@ -7,3 +7,6 @@ results/*.log
 results/*.err
 ~$*
 _arch.html
+data/
+demo/_shots/
+.vercel/

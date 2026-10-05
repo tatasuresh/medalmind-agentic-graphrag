@@ -1,6 +1,5 @@
-﻿openai>=1.50
-pyTigerGraph>=1.8
-numpy
-python-dotenv
-tqdm
-tiktoken
+fastapi>=0.115
+openai>=1.50
+numpy>=1.26
+requests>=2.31
+python-dotenv>=1.0

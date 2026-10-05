@@ -8,6 +8,7 @@ Each tool is owned by a named specialised agent so traces can report which agent
   EvidenceEvaluator -> check_evidence (LLM, in agent pipeline)
 """
 import difflib
+import gzip
 import json
 import re
 from pathlib import Path
@@ -18,6 +19,7 @@ import tg
 from llm import embed
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
+DATA = Path(__file__).resolve().parents[1] / "data"
 
 
 _STOP = {"to", "and", "the", "at", "of", "on", "in"}
@@ -33,8 +35,15 @@ def _squash(s):
 
 class Toolbox:
     def __init__(self):
-        self.chunks = [json.loads(l) for l in open(RESULTS / "chunks.jsonl", encoding="utf-8")]
-        self.emb = np.load(RESULTS / "chunk_emb.npy")
+        # Deployment bundle (data/, built by demo/prepare_data.py) is preferred: float16 vectors + gzipped chunks,
+        # about a third of the size of the full-precision benchmark files in results/.
+        if (DATA / "chunk_emb.f16.npy").exists():
+            with gzip.open(DATA / "chunks.jsonl.gz", "rt", encoding="utf-8") as f:
+                self.chunks = [json.loads(l) for l in f]
+            self.emb = np.load(DATA / "chunk_emb.f16.npy").astype(np.float32)
+        else:
+            self.chunks = [json.loads(l) for l in open(RESULTS / "chunks.jsonl", encoding="utf-8")]
+            self.emb = np.load(RESULTS / "chunk_emb.npy")
         self._names = None
 
     # ------------------------------------------------------------------ Retriever
