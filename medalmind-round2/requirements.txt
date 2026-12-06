@@ -1,0 +1,7 @@
+# Direct dependencies, pinned. requirements.lock has the full resolved set.
+openai==3.63.0
+numpy==2.5.5
+python-dotenv==1.2.4
+requests==2.34.2
+tqdm==4.70.1
+tiktoken==0.14.0
